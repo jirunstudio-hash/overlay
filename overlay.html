@@ -493,10 +493,9 @@ const channel=new BroadcastChannel('tiktok_live_channel');
 const ICON_DELAY=3000,GIFT_DELAY=5000,COMBO_DELAY=900,GIFT_LOAD_TIMEOUT=20000;
 const DEFAULT_BACKEND_URL='https://jirun-backend-production.up.railway.app';
 const SERVER_PARAM=new URLSearchParams(location.search).get('server');
+const IS_LOCAL_HOST=!SERVER_PARAM||/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(SERVER_PARAM);
 const IS_REMOTE_STATIC=location.protocol==='file:'||!location.host||location.hostname.endsWith('github.io');
-const DEFAULT_BACKEND_HOST=DEFAULT_BACKEND_URL.replace(/^https?:\/\//i,'').replace(/\/+$/,'');
-const TARGET_HOST=SERVER_PARAM||(IS_REMOTE_STATIC?DEFAULT_BACKEND_HOST:location.host);
-const IS_LOCAL_HOST=/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(TARGET_HOST);
+const TARGET_HOST=SERVER_PARAM||(IS_REMOTE_STATIC?'localhost:8081':location.host);
 const MEDIA_HTTP_BASE=(SERVER_PARAM||IS_REMOTE_STATIC)?`${IS_LOCAL_HOST?'http:':'https:'}//${TARGET_HOST}`:'';
 const KOMAL_MODE_KEY='jirun_komal_mode_v1';
 
@@ -1503,11 +1502,7 @@ if(saved.src)return resolveMediaUrl(saved.src)
 }
 }
 
-const fallbackSrc=resolveMediaUrl(data.src||null);
-if(!fallbackSrc){
-console.warn('[GiftVideo] Video tidak ditemukan untuk giftId:',data?.giftId||'(kosong)','| serverMediaMap keys:',Object.keys(serverMediaMap).filter(k=>k.startsWith('video_')));
-}
-return fallbackSrc
+return resolveMediaUrl(data.src||null)
 }
 
 function getGiftComboKey(d){
@@ -1880,7 +1875,7 @@ if(manuallyClosed)return;
 if(ws&&(ws.readyState===WebSocket.CONNECTING||ws.readyState===WebSocket.OPEN))return;
 
 try{
-const proto=IS_LOCAL_HOST?'ws:':(location.protocol==='http:'&&!SERVER_PARAM&&!IS_REMOTE_STATIC?'ws:':'wss:');
+const proto=location.protocol==='https:'?'wss:':((SERVER_PARAM&&!IS_LOCAL_HOST)?'wss:':'ws:');
 ws=new WebSocket(`${proto}//${TARGET_HOST}`);
 
 ws.onopen=()=>{
@@ -2476,8 +2471,7 @@ renderFrameId=requestAnimationFrame(renderGiftFrame)
 
 function playGiftVideo(src,onFinished){
 const v=giftVideo,c=giftCanvas,ov=giftOverlay,gen=++giftVideoGeneration;
-const resolvedSrc=resolveMediaUrl(src);
-let finished=false,started=false,triedNoCors=false,safetyTimer=null,loadTimer=null,canplayFallbackTimer=null;
+let finished=false,started=false,safetyTimer=null,loadTimer=null,canplayFallbackTimer=null;
 
 stopGiftRenderer();
 setHostVolume();
@@ -2571,27 +2565,7 @@ if(!finished&&gen===giftVideoGeneration)ov.classList.add('visible')
 }
 }
 
-v.onerror=()=>{
-if(finished||gen!==giftVideoGeneration)return;
-if(v.crossOrigin&&!triedNoCors&&(resolvedSrc.startsWith('http://')||resolvedSrc.startsWith('https://'))){
-triedNoCors=true;
-started=false;
-console.warn('[GiftVideo] Gagal memuat dengan CORS, mencoba ulang tanpa crossOrigin (mode video-fallback):',resolvedSrc);
-stopGiftRenderer();
-ov.classList.add('video-fallback');
-v.onplaying=()=>{
-if(!finished&&gen===giftVideoGeneration)ov.classList.add('visible')
-};
-v.removeAttribute('crossorigin');
-v.src=resolvedSrc;
-v.load();
-return
-}
-const errCode=v.error?v.error.code:'unknown';
-const errMsg=v.error?v.error.message:'';
-console.error('[GiftVideo] Gagal memuat video:',resolvedSrc,'| code:',errCode,errMsg);
-finish()
-};
+v.onerror=()=>finish();
 v.onended=()=>finish();
 
 async function startPlayback(){
@@ -2602,7 +2576,7 @@ v.oncanplay=null;
 v.onloadeddata=null;
 
 try{
-if(glReady&&gl&&!ov.classList.contains('video-fallback')&&v.readyState>=v.HAVE_CURRENT_DATA){
+if(glReady&&gl&&v.readyState>=v.HAVE_CURRENT_DATA){
 const det=detectGiftVideoMode(v);
 if(det){
 activeKeyMode=det.mode;
@@ -2724,12 +2698,10 @@ canplayFallbackTimer=setTimeout(startPlayback,350)
 v.oncanplay=()=>startPlayback();
 
 loadTimer=setTimeout(()=>{
-if(!finished&&v.readyState<v.HAVE_CURRENT_DATA){
-console.warn('[GiftVideo] Timeout memuat video:',resolvedSrc,'| readyState:',v.readyState);
-finish()
-}
+if(!finished&&v.readyState<v.HAVE_CURRENT_DATA)finish()
 },GIFT_LOAD_TIMEOUT);
 
+const resolvedSrc=resolveMediaUrl(src);
 if(resolvedSrc.startsWith('http://')||resolvedSrc.startsWith('https://')){
 v.crossOrigin='anonymous'
 }else{
