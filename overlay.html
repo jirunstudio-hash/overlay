@@ -489,10 +489,63 @@ body{display:flex;justify-content:center;align-items:center}
 <script>
 'use strict';
 
-const channel=new BroadcastChannel('tiktok_live_channel');
+const URL_PARAMS=new URLSearchParams(location.search);
+function sanitizeRoomId(raw){
+const r=String(raw||'').trim();
+return /^[a-zA-Z0-9_-]{1,64}$/.test(r)?r:'';
+}
+function generateDeviceRoomId(){
+try{
+if(window.crypto&&crypto.getRandomValues){
+const arr=new Uint8Array(6);
+crypto.getRandomValues(arr);
+return 'dev-'+Array.from(arr,b=>b.toString(16).padStart(2,'0')).join('');
+}
+}catch(e){}
+return 'dev-'+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
+}
+const DEVICE_ID_STORAGE_KEY='jirun_device_id_v1';
+const URL_ROOM_RAW=URL_PARAMS.get('room')||URL_PARAMS.get('device')||URL_PARAMS.get('studio')||URL_PARAMS.get('channel')||URL_PARAMS.get('id')||URL_PARAMS.get('uid')||'';
+let ROOM_ID=sanitizeRoomId(URL_ROOM_RAW);
+if(!ROOM_ID){
+try{ROOM_ID=sanitizeRoomId(localStorage.getItem(DEVICE_ID_STORAGE_KEY)||'');}catch(e){}
+}
+if(!ROOM_ID){
+ROOM_ID=generateDeviceRoomId();
+}
+try{localStorage.setItem(DEVICE_ID_STORAGE_KEY,ROOM_ID);}catch(e){}
+if(!URL_ROOM_RAW&&location.protocol!=='file:'){
+try{
+const nextUrl=new URL(location.href);
+nextUrl.searchParams.set('room',ROOM_ID);
+history.replaceState(null,'',nextUrl.toString());
+}catch(e){}
+}
+const scopedKey=k=>`${k}_${ROOM_ID}`;
+function getScopedItem(k){
+try{return localStorage.getItem(scopedKey(k));}catch(e){return null;}
+}
+function setScopedItem(k,v){
+try{localStorage.setItem(scopedKey(k),v);}catch(e){}
+}
+function removeScopedItem(k){
+try{localStorage.removeItem(scopedKey(k));}catch(e){}
+}
+function mediaPath(key,ver){
+const q=`room=${encodeURIComponent(ROOM_ID)}${ver!==undefined&&ver!==null&&ver!==''?'&v='+encodeURIComponent(ver):''}`;
+return `/media/${encodeURIComponent(key)}?${q}`;
+}
+function isMessageForThisRoom(msg){
+if(!msg||typeof msg!=='object')return true;
+const target=msg.room??msg.roomId??msg.deviceId??msg.studioId;
+if(target===undefined||target===null||String(target).trim()==='')return true;
+return sanitizeRoomId(target)===ROOM_ID;
+}
+
+const channel=new BroadcastChannel(`tiktok_live_channel_${ROOM_ID}`);
 const ICON_DELAY=3000,GIFT_DELAY=5000,COMBO_DELAY=900,GIFT_LOAD_TIMEOUT=20000;
 const DEFAULT_BACKEND_URL='https://jirun-backend-production.up.railway.app';
-const SERVER_PARAM=new URLSearchParams(location.search).get('server');
+const SERVER_PARAM=URL_PARAMS.get('server');
 const IS_FILE_ORIGIN=location.protocol==='file:'||!location.host;
 const IS_STATIC_HOST=/\.(github\.io|vercel\.app|netlify\.app|pages\.dev)$/i.test(location.hostname);
 const IS_REMOTE_STATIC=IS_FILE_ORIGIN||IS_STATIC_HOST;
@@ -500,7 +553,7 @@ const DEFAULT_BACKEND_HOST=DEFAULT_BACKEND_URL.replace(/^https?:\/\//i,'').repla
 const TARGET_HOST=SERVER_PARAM||(IS_STATIC_HOST?DEFAULT_BACKEND_HOST:(IS_FILE_ORIGIN?'localhost:8081':location.host));
 const IS_LOCAL_HOST=/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(TARGET_HOST);
 const MEDIA_HTTP_BASE=(SERVER_PARAM||IS_REMOTE_STATIC)?`${IS_LOCAL_HOST?'http:':'https:'}//${TARGET_HOST}`:'';
-const KOMAL_MODE_KEY='jirun_komal_mode_v1';
+const KOMAL_MODE_KEY=scopedKey('jirun_komal_mode_v1');
 
 const BUILTIN_GIFTS=[
 {id:'gift_1',title:'Naga Api',coins:26999,icon:'https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/e5af942cbf6c909da2f11950b1df8b8d.png~tplv-obj.webp',videoEnabled:true},
@@ -531,9 +584,12 @@ const BUILTIN_GIFTS=[
 
 function resolveMediaUrl(u){
 if(!u)return'';
-const s=String(u).trim();
-if(s.startsWith('media/'))return MEDIA_HTTP_BASE?`${MEDIA_HTTP_BASE}/${s}`:'/'+s;
-if(s.startsWith('/media/')&&MEDIA_HTTP_BASE)return MEDIA_HTTP_BASE+s;
+let s=String(u).trim();
+if(s.startsWith('media/'))s='/'+s;
+if(s.startsWith('/media/')){
+if(!/[?&]room=/.test(s))s+=(s.includes('?')?'&':'?')+'room='+encodeURIComponent(ROOM_ID);
+return MEDIA_HTTP_BASE?MEDIA_HTTP_BASE+s:s;
+}
 return s
 }
 
@@ -925,12 +981,12 @@ const finalName=clean||'Enigma INVKER';
 el.textContent=finalName;
 
 try{
-localStorage.setItem('display_host_bottom_name',finalName);
+setScopedItem('display_host_bottom_name',finalName);
 }catch(e){}
 }
 
 try{
-const savedHostBottomName=localStorage.getItem('display_host_bottom_name');
+const savedHostBottomName=getScopedItem('display_host_bottom_name');
 if(savedHostBottomName)updateHostBottomName(savedHostBottomName);
 }catch(e){}
 
@@ -949,12 +1005,12 @@ label.textContent=finalName;
 }
 
 try{
-localStorage.setItem('display_host_name',finalName);
+setScopedItem('display_host_name',finalName);
 }catch(e){}
 }
 
 try{
-const savedHostName=localStorage.getItem('display_host_name');
+const savedHostName=getScopedItem('display_host_name');
 if(savedHostName)updateHostName(savedHostName);
 }catch(e){}
 
@@ -1091,7 +1147,7 @@ releaseHostImageObjectURL();
 if(clearPersisted){
 deleteSavedAsset('host_photo');
 deleteSavedAsset('host_image');
-try{localStorage.removeItem('display_host_photo')}catch(e){}
+removeScopedItem('display_host_photo')
 }
 }
 
@@ -1248,6 +1304,7 @@ hostMediaObjectURL=null
 }
 
 const DB_NAME='TikTokStudioStorageDB',DB_VERSION=2,STORE_NAME='permanent_assets';
+function scopedAssetKey(key){return `room_${ROOM_ID}::${key}`;}
 let dbPromise=null;
 
 function openDB(){
@@ -1279,7 +1336,7 @@ const db=await openDB();
 if(!db||!db.objectStoreNames.contains(STORE_NAME))return null;
 return await new Promise(r=>{
 try{
-const tx=db.transaction(STORE_NAME,'readonly'),q=tx.objectStore(STORE_NAME).get(key);
+const tx=db.transaction(STORE_NAME,'readonly'),q=tx.objectStore(STORE_NAME).get(scopedAssetKey(key));
 q.onsuccess=()=>r(q.result||null);
 q.onerror=()=>r(null)
 }catch(e){r(null)}
@@ -1294,7 +1351,7 @@ if(!db||!db.objectStoreNames.contains(STORE_NAME))return false;
 return await new Promise(r=>{
 try{
 const tx=db.transaction(STORE_NAME,'readwrite');
-tx.objectStore(STORE_NAME).put(val,key);
+tx.objectStore(STORE_NAME).put(val,scopedAssetKey(key));
 tx.oncomplete=()=>r(true);
 tx.onerror=()=>r(false)
 }catch(e){r(false)}
@@ -1309,7 +1366,7 @@ if(!db||!db.objectStoreNames.contains(STORE_NAME))return false;
 return await new Promise(r=>{
 try{
 const tx=db.transaction(STORE_NAME,'readwrite');
-tx.objectStore(STORE_NAME).delete(key);
+tx.objectStore(STORE_NAME).delete(scopedAssetKey(key));
 tx.oncomplete=()=>r(true);
 tx.onerror=()=>r(false)
 }catch(e){r(false)}
@@ -1345,7 +1402,7 @@ initialPoin:slotPoints[i]||0,
 profileImg:$(`img-slot-${i}`)?.getAttribute('src')||''
 }
 }
-localStorage.setItem('jirun_auto_slots_v1',JSON.stringify(out))
+setScopedItem('jirun_auto_slots_v1',JSON.stringify(out))
 }catch(e){}
 },300)
 }
@@ -1537,7 +1594,7 @@ return strSrc?resolveMediaUrl(strSrc):''
 function getAllKnownGifts(){
 let localCustom=[];
 try{
-const parsed=JSON.parse(localStorage.getItem('custom_tiktok_gifts')||'[]');
+const parsed=JSON.parse(getScopedItem('custom_tiktok_gifts')||localStorage.getItem('custom_tiktok_gifts')||'[]');
 if(Array.isArray(parsed))localCustom=parsed;
 }catch(e){}
 const serverCustom=Array.isArray(studioConfig.customGifts)?studioConfig.customGifts:[];
@@ -1608,12 +1665,12 @@ const cleanId=rawId.replace(/^video_/,'');
 const mk='video_'+cleanId;
 for(const k of [mk,cleanId,`gift_${cleanId}`]){
 if(serverMediaMap[k]){
-addCandidate(resolveMediaUrl(`/media/${encodeURIComponent(k)}?v=${serverMediaMap[k].updatedAt||1}`));
+addCandidate(resolveMediaUrl(mediaPath(k,serverMediaMap[k].updatedAt||1)));
 }
 }
 if(MEDIA_HTTP_BASE||!IS_REMOTE_STATIC){
-addCandidate(resolveMediaUrl(`/media/${encodeURIComponent(mk)}`));
-addCandidate(resolveMediaUrl(`/media/${encodeURIComponent(cleanId)}`));
+addCandidate(resolveMediaUrl(mediaPath(mk)));
+addCandidate(resolveMediaUrl(mediaPath(cleanId)));
 }
 }
 
@@ -1725,7 +1782,7 @@ const s=resolveMediaUrl(rawSrc);
 if(currentHostImageSrc!==s){
 releaseHostImageObjectURL();
 saveAsset('host_photo',s);
-try{if(s.startsWith('data:image/'))localStorage.setItem('display_host_photo',s)}catch(e){}
+if(s.startsWith('data:image/'))setScopedItem('display_host_photo',s)
 setupHostImage(s,false)
 }
 return true
@@ -1734,7 +1791,7 @@ return true
 const mediaEntry=serverMediaMap.host_photo||serverMediaMap.host_image;
 if(mediaEntry){
 const mediaKey=serverMediaMap.host_photo?'host_photo':'host_image';
-const s=resolveMediaUrl(`/media/${mediaKey}?v=${mediaEntry.updatedAt||Date.now()}`);
+const s=resolveMediaUrl(mediaPath(mediaKey,mediaEntry.updatedAt||Date.now()));
 if(currentHostImageSrc!==s){
 releaseHostImageObjectURL();
 setupHostImage(s,true)
@@ -1762,7 +1819,7 @@ return false;
 }
 
 function handleIncomingMessage(data,transport=''){
-if(!data)return;
+if(!data||!isMessageForThisRoom(data))return;
 
 if(data.type==='SET_KOMAL_MODE'||data.type==='UPDATE_KOMAL_MODE'){
 urlModeExplicit='';
@@ -1833,7 +1890,7 @@ setupSeamlessHostVideo(s)
 $('hostPlaceholder').style.display='none'
 }
 else if(serverMediaMap.host_loop_video){
-const s=resolveMediaUrl(`/media/host_loop_video?v=${serverMediaMap.host_loop_video.updatedAt||Date.now()}`);
+const s=resolveMediaUrl(mediaPath('host_loop_video',serverMediaMap.host_loop_video.updatedAt||Date.now()));
 if(currentHostVideoSrc!==s||!hostLoopActive){
 releaseHostObjectURL();
 currentHostVideoSrc=s;
@@ -1901,14 +1958,15 @@ receiveGiftForCombo(data)
 }
 
 channel.onmessage=e=>handleIncomingMessage(e.data,'bc');
-channel.postMessage({type:'REQUEST_KOMAL_MODE'});
+channel.postMessage({type:'REQUEST_KOMAL_MODE',room:ROOM_ID});
 
 let ws=null,reconnectTimer=null,reconnectDelay=1000,manuallyClosed=false;
 
 function sendWs(obj){
 if(ws&&ws.readyState===WebSocket.OPEN){
 try{
-ws.send(JSON.stringify(obj));
+const payload=(obj&&typeof obj==='object'&&!obj.room)?{...obj,room:ROOM_ID,deviceId:ROOM_ID}:obj;
+ws.send(JSON.stringify(payload));
 return true
 }catch(e){}
 }
@@ -1986,7 +2044,7 @@ if(currentHostImageSrc!==nextPhotoSrc){
 setupHostImage(nextPhotoSrc,true)
 }
 }else if(mediaPhotoKey){
-const nextPhotoSrc=resolveMediaUrl(`/media/${mediaPhotoKey}?v=${serverMediaMap[mediaPhotoKey].updatedAt||Date.now()}`);
+const nextPhotoSrc=resolveMediaUrl(mediaPath(mediaPhotoKey,serverMediaMap[mediaPhotoKey].updatedAt||Date.now()));
 if(currentHostImageSrc!==nextPhotoSrc){
 setupHostImage(nextPhotoSrc,true)
 }
@@ -2001,7 +2059,7 @@ let rule=studioConfig.autoGiftRule;
 
 if(!rule||rule.enabled===undefined){
 try{
-rule=JSON.parse(localStorage.getItem('jirun_auto_gift_rule_v1')||'{}')
+rule=JSON.parse(getScopedItem('jirun_auto_gift_rule_v1')||'{}')
 }catch(e){
 rule={}
 }
@@ -2037,15 +2095,19 @@ if(ws&&(ws.readyState===WebSocket.CONNECTING||ws.readyState===WebSocket.OPEN))re
 
 try{
 const proto=(IS_LOCAL_HOST||(location.protocol==='http:'&&!SERVER_PARAM&&!IS_STATIC_HOST))?'ws:':'wss:';
-ws=new WebSocket(`${proto}//${TARGET_HOST}`);
+const wsUrl=new URL(`${proto}//${TARGET_HOST}`);
+wsUrl.searchParams.set('room',ROOM_ID);
+ws=new WebSocket(wsUrl.toString());
 
 ws.onopen=()=>{
-reconnectDelay=1000
+reconnectDelay=1000;
+sendWs({type:'JOIN_ROOM',room:ROOM_ID,deviceId:ROOM_ID});
 };
 
 ws.onmessage=ev=>{
 try{
 const d=JSON.parse(ev.data);
+if(!isMessageForThisRoom(d))return;
 
 if(d.type==='STUDIO_SYNC'){
 applyStudioSync(d.state);
@@ -2057,14 +2119,14 @@ if(d.media){
 serverMediaMap[d.key]=d.media;
 
 if(d.key==='host_loop_video'&&hostLoopActive){
-const nextSrc=resolveMediaUrl(`/media/host_loop_video?v=${d.media.updatedAt||Date.now()}`);
+const nextSrc=resolveMediaUrl(mediaPath('host_loop_video',d.media.updatedAt||Date.now()));
 if(currentHostVideoSrc!==nextSrc){
 currentHostVideoSrc=nextSrc;
 setupSeamlessHostVideo(nextSrc);
 $('hostPlaceholder').style.display='none'
 }
 }else if(d.key==='host_photo'||d.key==='host_image'){
-const nextPhotoSrc=resolveMediaUrl(`/media/${d.key}?v=${d.media.updatedAt||Date.now()}`);
+const nextPhotoSrc=resolveMediaUrl(mediaPath(d.key,d.media.updatedAt||Date.now()));
 if(currentHostImageSrc!==nextPhotoSrc){
 setupHostImage(nextPhotoSrc,true)
 }
@@ -2155,7 +2217,7 @@ username:senderKey,
 initialPoin:0,
 profileImg:autoSlot.profileImg
 })){
-channel.postMessage(autoSlot)
+channel.postMessage({...autoSlot,room:ROOM_ID})
 }
 }
 
@@ -2176,7 +2238,7 @@ let names=studioConfig.giftNames;
 
 if(!names||!Object.keys(names).length){
 try{
-names=JSON.parse(localStorage.getItem('custom_gift_names')||'{}')
+names=JSON.parse(getScopedItem('custom_gift_names')||localStorage.getItem('custom_gift_names')||'{}')
 }catch(e){
 names={}
 }
@@ -2235,7 +2297,7 @@ reconnectTimer=setTimeout(connectWebSocket,reconnectDelay)
 }
 
 try{
-const ss=JSON.parse(localStorage.getItem('jirun_auto_slots_v1')||'{}');
+const ss=JSON.parse(getScopedItem('jirun_auto_slots_v1')||'{}');
 for(let i=1;i<=9;i++)if(ss[i])updateSlotDisplay(ss[i])
 }catch(e){}
 
@@ -2254,7 +2316,7 @@ if(typeof savedPhoto==='string'&&savedPhoto){
 setupHostImage(savedPhoto,false);
 return
 }
-const lsPhoto=localStorage.getItem('display_host_photo');
+const lsPhoto=getScopedItem('display_host_photo');
 if(lsPhoto)setupHostImage(lsPhoto,false)
 }catch(e){}
 })();
