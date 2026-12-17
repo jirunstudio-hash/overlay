@@ -9,7 +9,7 @@
 *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
 html,body{width:100%;height:100%;height:100dvh;overflow:hidden;background:#000;color:#fff}
 body{display:flex;justify-content:center;align-items:center}
-.phone-screen{width:min(100vw,56.25vh);width:min(100vw,56.25dvh);height:min(100vh,177.7778vw);height:min(100dvh,177.7778vw);min-width:0;min-height:0;aspect-ratio:9/16;position:relative;overflow:hidden;background:#000;display:flex;flex-direction:column;gap:clamp(4px,0.7dvh,8px);padding:max(40px,4.8dvh) 1% clamp(4px,0.7dvh,8px);flex:none;isolation:isolate;container-type:inline-size}
+.phone-screen{width:min(100vw,56.25vh);width:min(100vw,56.25dvh);height:min(100vh,177.7778vw);height:min(100dvh,177.7778vw);min-width:0;min-height:0;aspect-ratio:9/16;position:relative;overflow:hidden;background:#000;padding:max(40px,4.8dvh) 1% 0;flex:none;isolation:isolate;container-type:inline-size}
 
 /* ==========================================
    MODE 1 KOMAL (DEFAULT): KIRI HOST, KANAN 2x4
@@ -25,6 +25,8 @@ body{display:flex;justify-content:center;align-items:center}
     position:relative;
     z-index:2;
     flex:none;
+    transform:translateZ(0);
+    contain:layout style;
 }
 
 .host-fullscreen{position:relative;width:100%;height:100%;min-width:0;min-height:0;z-index:2;background:#1c1c1e;border:0;border-radius:clamp(10px,2.8cqw,16px);overflow:hidden;cursor:pointer;display:flex;justify-content:center;align-items:center;contain:layout style paint}
@@ -128,60 +130,14 @@ body{display:flex;justify-content:center;align-items:center}
 .host-placeholder{display:none}
 .unmute-hint{position:absolute;bottom:10px;right:10px;z-index:30;background:rgba(0,0,0,.78);border:1px solid rgba(255,255,255,.25);color:#fff;font-size:11px;font-weight:700;padding:5px 10px;border-radius:999px;display:none;pointer-events:none}
 
-/* ==========================================
-   GIFT OVERLAY DI AREA BAWAH (TIDAK BENTROK HOST & PENONTON)
-========================================== */
-.gift-overlay{
-    position:relative;
-    width:100%;
-    flex:1 1 0%;
-    min-height:0;
-    z-index:20;
-    pointer-events:none;
-    display:none;
-    opacity:0;
-    background:transparent!important;
-    border:0!important;
-    outline:0!important;
-    box-shadow:none!important;
-    border-radius:clamp(10px,2.4cqw,16px);
-    overflow:hidden;
-    transition:opacity .20s cubic-bezier(.22,1,.36,1);
-    will-change:opacity;
-    contain:layout style paint;
-}
+/* GIFT OVERLAY (TEMPAT TETAP SAMA, ISOLASI GPU RINGAN & BERSIH) */
+.gift-overlay{position:absolute;inset:0;width:100%;height:100%;z-index:20;pointer-events:none;display:none;opacity:0;background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;overflow:hidden;transform:translateZ(0);contain:strict;transition:opacity .20s cubic-bezier(.22,1,.36,1);will-change:opacity}
 .gift-overlay.visible{opacity:1}
 .gift-overlay.fading-out{opacity:0;transition:opacity .28s ease-out}
 .gift-bottom-backdrop{display:none!important}
 #giftVideo{display:none}
-#giftCanvas{
-    position:absolute;
-    inset:0;
-    width:100%;
-    height:100%;
-    display:block;
-    object-fit:contain;
-    object-position:center center;
-    pointer-events:none;
-    background:transparent!important;
-    border:0!important;
-    outline:0!important;
-    box-shadow:none!important;
-    z-index:2;
-}
-.gift-overlay.video-fallback #giftVideo{
-    display:block;
-    position:absolute;
-    inset:0;
-    width:100%;
-    height:100%;
-    object-fit:contain;
-    object-position:center center;
-    border:0!important;
-    outline:0!important;
-    z-index:3;
-    mix-blend-mode:screen;
-}
+#giftCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;object-position:center bottom;pointer-events:none;background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;z-index:2}
+.gift-overlay.video-fallback #giftVideo{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center bottom;border:0!important;outline:0!important;z-index:3;mix-blend-mode:screen;-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 12%,#000 100%);mask-image:linear-gradient(to bottom,transparent 0%,#000 12%,#000 100%)}
 .gift-overlay.video-fallback #giftCanvas{display:none}
 
 /* ==========================================
@@ -227,8 +183,8 @@ body{display:flex;justify-content:center;align-items:center}
     height:100%;
     object-fit:cover;
     object-position:center center;
-    filter:blur(12px) brightness(0.58) saturate(1.18);
-    transform:scale(1.18) translateZ(0);
+    filter:blur(10px) brightness(0.58) saturate(1.18);
+    transform:scale(1.14) translateZ(0);
     pointer-events:none;
     z-index:1;
 }
@@ -2173,14 +2129,14 @@ if(lsPhoto)setupHostImage(lsPhoto,false)
 connectWebSocket();
 
 /* ==========================================
-   WEBGL GIFT RENDERER (ANTI-LAG, AREA BAWAH, TAJAM HD)
+   WEBGL GIFT RENDERER (TEMPAT SAMA, ANTI-LAG, BERSIH & TAJAM HD)
 ========================================== */
 let gl=null,glProgram=null,glTexture=null,glBuffers={},glReady=false,canvas2D=null;
 let uTopFadeLoc=null,uSideFadeLoc=null,uMasterAlphaLoc=null,uTexelLoc=null,uKeyModeLoc=null,uBlackFloorLoc=null;
 const giftCanvas=$('giftCanvas'),giftVideo=$('giftVideo'),giftOverlay=$('giftOverlayContainer');
 
 let renderActive=false,renderFrameId=null,renderRvfcId=null,lastVideoTime=-1,firstFrameShown=false,textureUploadedOnce=false;
-let activeKeyMode=2,activeBlackFloor=0.04,keyModeRechecked=false,texW=0,texH=0;
+let activeKeyMode=2,activeBlackFloor=0.045,keyModeRechecked=false,texW=0,texH=0;
 
 let sampleCanvas=null,sampleCtx=null;
 function detectGiftVideoMode(videoEl){
@@ -2201,20 +2157,21 @@ const pts=[
 [4,0],[4,7],[0,4],[7,4]
 ];
 
-let minAlpha=255,greenCount=0,minLuma=255;
+let minAlpha=255,greenCount=0,lumaList=[];
 for(const [x,y] of pts){
 const idx=(y*8+x)*4;
 const r=d[idx],g=d[idx+1],b=d[idx+2],a=d[idx+3];
 if(a<minAlpha)minAlpha=a;
 const maxRB=Math.max(r,b);
 if(g>36&&(g-maxRB)>18)greenCount++;
-const luma=Math.max(r,g,b);
-if(luma<minLuma)minLuma=luma;
+lumaList.push(Math.max(r,g,b));
 }
 
 if(minAlpha<235)return{mode:0,blackFloor:0.02};
 if(greenCount>=4)return{mode:1,blackFloor:0.02};
-const bf=Math.min(0.12,Math.max(0.024,(minLuma/255)+0.014));
+lumaList.sort((a,b)=>a-b);
+const refLuma=lumaList[Math.min(2,lumaList.length-1)];
+const bf=Math.min(0.13,Math.max(0.032,(refLuma/255)+0.018));
 return{mode:2,blackFloor:bf};
 }catch(e){
 return null;
@@ -2261,7 +2218,7 @@ vec3 sampleSharp(vec3 centerRgb, float strength) {
 void main() {
   vec4 c = texture2D(u_tex, v_tex);
 
-  float topMask = smoothstep(0.0, max(u_topFade, 0.005), v_tex.y);
+  float topMask = smoothstep(0.0, max(u_topFade, 0.01), v_tex.y);
   float sideMask = (u_sideFade > 0.001)
     ? (smoothstep(0.0, u_sideFade, v_tex.x) * (1.0 - smoothstep(1.0 - u_sideFade, 1.0, v_tex.x)))
     : 1.0;
@@ -2311,7 +2268,7 @@ void main() {
   }
 
   float maxRaw = max(c.r, max(c.g, c.b));
-  if (maxRaw <= u_blackFloor + 0.008) {
+  if (maxRaw <= u_blackFloor + 0.010) {
     gl_FragColor = vec4(0.0);
     return;
   }
@@ -2323,13 +2280,13 @@ void main() {
   float minC = min(baseRgb.r, min(baseRgb.g, baseRgb.b));
   float sat = maxC - minC;
 
-  float gate = smoothstep(0.010, 0.062, maxC);
+  float gate = smoothstep(0.018, 0.085, maxC);
   if (gate <= 0.004) {
     gl_FragColor = vec4(0.0);
     return;
   }
 
-  float screenAlpha = pow(maxC, 0.84);
+  float screenAlpha = pow(maxC, 0.92);
   float solidAlpha = smoothstep(0.02, 0.52, maxC + sat * 0.28);
   float alpha = mix(screenAlpha, solidAlpha, smoothstep(0.08, 0.40, maxC + sat * 0.35));
 
@@ -2408,12 +2365,12 @@ uMasterAlphaLoc=gl.getUniformLocation(glProgram,'u_masterAlpha');
 uTexelLoc=gl.getUniformLocation(glProgram,'u_texel');
 uKeyModeLoc=gl.getUniformLocation(glProgram,'u_keyMode');
 uBlackFloorLoc=gl.getUniformLocation(glProgram,'u_blackFloor');
-gl.uniform1f(uTopFadeLoc,0.02);
-gl.uniform1f(uSideFadeLoc,0.02);
+gl.uniform1f(uTopFadeLoc,0.05);
+gl.uniform1f(uSideFadeLoc,0.0);
 gl.uniform1f(uMasterAlphaLoc,1.0);
 gl.uniform2f(uTexelLoc,1/720,1/1280);
 gl.uniform1f(uKeyModeLoc,2.0);
-gl.uniform1f(uBlackFloorLoc,0.04);
+gl.uniform1f(uBlackFloorLoc,0.045);
 gl.enable(gl.BLEND);
 gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
 glReady=true;
@@ -2526,7 +2483,7 @@ lastVideoTime=-1;
 firstFrameShown=false;
 textureUploadedOnce=false;
 activeKeyMode=2;
-activeBlackFloor=0.04;
+activeBlackFloor=0.045;
 keyModeRechecked=false;
 texW=0;
 texH=0;
@@ -2617,33 +2574,31 @@ if(finished||gen!==giftVideoGeneration)return;
 
 const ow=v.videoWidth||720,oh=v.videoHeight||1280;
 const rect=ov.getBoundingClientRect();
-const containerRect=$('displayContainer')?.getBoundingClientRect();
-const boxW=Math.max(1,rect.width||containerRect?.width||500);
-const boxH=Math.max(1,rect.height||Math.round((containerRect?.height||880)*0.40));
-const fitScale=Math.min(boxW/ow,boxH/oh);
-const cssW=ow*fitScale;
 const dpr=Math.min(window.devicePixelRatio||1,2);
-const targetW=Math.round(cssW*dpr);
-const minCrispW=ow>=960?Math.round(ow*0.5):Math.min(ow,480);
-const rw=Math.max(1,Math.min(ow,Math.min(960,Math.max(targetW,minCrispW))));
-const rh=Math.max(1,Math.round(rw*(oh/ow)));
+const displayMaxW=Math.round((rect.width||540)*dpr);
+const minCrispW=ow>=960?Math.round(ow*0.5):Math.min(ow,540);
+const targetMaxW=Math.min(1080,Math.max(displayMaxW,minCrispW));
+const sc=Math.min(1.0,targetMaxW/ow,1920/oh);
+const rw=Math.max(1,Math.round(ow*sc)),rh=Math.max(1,Math.round(oh*sc));
+const videoAspect=ow/oh;
+const useCover=videoAspect<0.85;
 
 c.width=rw;
 c.height=rh;
 c.style.width='100%';
 c.style.height='100%';
-c.style.objectFit='contain';
-c.style.objectPosition='center center';
+c.style.objectFit=useCover?'cover':'contain';
+c.style.objectPosition='center bottom';
 
 if(glReady&&gl){
 gl.viewport(0,0,rw,rh);
 gl.useProgram(glProgram);
-gl.uniform1f(uTopFadeLoc,0.015);
-gl.uniform1f(uSideFadeLoc,0.015);
+gl.uniform1f(uTopFadeLoc,useCover?0.06:0.08);
+gl.uniform1f(uSideFadeLoc,useCover?0.0:0.03);
 gl.uniform1f(uMasterAlphaLoc,1.0);
 gl.uniform2f(uTexelLoc,1/ow,1/oh);
 gl.uniform1f(uKeyModeLoc,2.0);
-gl.uniform1f(uBlackFloorLoc,0.04);
+gl.uniform1f(uBlackFloorLoc,0.045);
 
 const pl=gl.getAttribLocation(glProgram,'a_pos');
 gl.bindBuffer(gl.ARRAY_BUFFER,glBuffers.pos);
