@@ -130,8 +130,8 @@ body{display:flex;justify-content:center;align-items:center}
 .host-placeholder{display:none}
 .unmute-hint{position:absolute;bottom:10px;right:10px;z-index:30;background:rgba(0,0,0,.78);border:1px solid rgba(255,255,255,.25);color:#fff;font-size:11px;font-weight:700;padding:5px 10px;border-radius:999px;display:none;pointer-events:none}
 
-/* GIFT OVERLAY (TEMPAT TETAP SAMA, ISOLASI GPU RINGAN & BERSIH) */
-.gift-overlay{position:absolute;inset:0;width:100%;height:100%;z-index:20;pointer-events:none;display:none;opacity:0;background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;overflow:hidden;transform:translateZ(0);contain:strict;transition:opacity .20s cubic-bezier(.22,1,.36,1);will-change:opacity}
+/* GIFT OVERLAY */
+.gift-overlay{position:absolute;inset:0;width:100%;height:100%;z-index:20;pointer-events:none;display:none;opacity:0;background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;overflow:hidden;transform:translateZ(0);contain:layout style;transition:opacity .20s cubic-bezier(.22,1,.36,1);will-change:opacity}
 .gift-overlay.visible{opacity:1}
 .gift-overlay.fading-out{opacity:0;transition:opacity .28s ease-out}
 .gift-bottom-backdrop{display:none!important}
@@ -164,7 +164,6 @@ body{display:flex;justify-content:center;align-items:center}
     contain:layout style paint;
     box-shadow:none;
     pointer-events:auto;
-    transition:background .25s ease;
 }
 #slot-9{display:none}
 
@@ -183,8 +182,8 @@ body{display:flex;justify-content:center;align-items:center}
     height:100%;
     object-fit:cover;
     object-position:center center;
-    filter:blur(10px) brightness(0.58) saturate(1.18);
-    transform:scale(1.14) translateZ(0);
+    filter:blur(8px) brightness(0.56) saturate(1.15);
+    transform:scale(1.12) translateZ(0);
     pointer-events:none;
     z-index:1;
 }
@@ -1179,8 +1178,8 @@ tryPlay();
 
 clearInterval(hostGuardTimer);
 hostGuardTimer=setInterval(()=>{
-if(hostLoopActive&&v1.paused&&v1.readyState>=2)tryPlay()
-},2000)
+if(!document.hidden&&hostLoopActive&&v1.paused&&v1.readyState>=2)tryPlay()
+},3000)
 }
 
 function stopHostSeamlessLoop(keepElement=false){
@@ -2129,14 +2128,14 @@ if(lsPhoto)setupHostImage(lsPhoto,false)
 connectWebSocket();
 
 /* ==========================================
-   WEBGL GIFT RENDERER (TEMPAT SAMA, ANTI-LAG, BERSIH & TAJAM HD)
+   WEBGL GIFT RENDERER (NYATU, SINKRON SUARA & VIDEO, RINGAN & HD)
 ========================================== */
 let gl=null,glProgram=null,glTexture=null,glBuffers={},glReady=false,canvas2D=null;
 let uTopFadeLoc=null,uSideFadeLoc=null,uMasterAlphaLoc=null,uTexelLoc=null,uKeyModeLoc=null,uBlackFloorLoc=null;
 const giftCanvas=$('giftCanvas'),giftVideo=$('giftVideo'),giftOverlay=$('giftOverlayContainer');
 
-let renderActive=false,renderFrameId=null,renderRvfcId=null,lastVideoTime=-1,firstFrameShown=false,textureUploadedOnce=false;
-let activeKeyMode=2,activeBlackFloor=0.045,keyModeRechecked=false,texW=0,texH=0;
+let renderActive=false,renderFrameId=null,lastVideoTime=-1,firstFrameShown=false,textureUploadedOnce=false;
+let activeKeyMode=2,activeBlackFloor=0.04,keyModeRechecked=false;
 
 let sampleCanvas=null,sampleCtx=null;
 function detectGiftVideoMode(videoEl){
@@ -2157,21 +2156,20 @@ const pts=[
 [4,0],[4,7],[0,4],[7,4]
 ];
 
-let minAlpha=255,greenCount=0,lumaList=[];
+let minAlpha=255,greenCount=0,minLuma=255;
 for(const [x,y] of pts){
 const idx=(y*8+x)*4;
 const r=d[idx],g=d[idx+1],b=d[idx+2],a=d[idx+3];
 if(a<minAlpha)minAlpha=a;
 const maxRB=Math.max(r,b);
 if(g>36&&(g-maxRB)>18)greenCount++;
-lumaList.push(Math.max(r,g,b));
+const luma=Math.max(r,g,b);
+if(luma<minLuma)minLuma=luma;
 }
 
 if(minAlpha<235)return{mode:0,blackFloor:0.02};
 if(greenCount>=4)return{mode:1,blackFloor:0.02};
-lumaList.sort((a,b)=>a-b);
-const refLuma=lumaList[Math.min(2,lumaList.length-1)];
-const bf=Math.min(0.13,Math.max(0.032,(refLuma/255)+0.018));
+const bf=Math.min(0.12,Math.max(0.024,(minLuma/255)+0.014));
 return{mode:2,blackFloor:bf};
 }catch(e){
 return null;
@@ -2235,7 +2233,7 @@ void main() {
       return;
     }
     float a = clamp(c.a, 0.0, 1.0) * frameFeather;
-    vec3 rgb = (c.a > 0.30) ? mix(c.rgb, sampleSharp(c.rgb, 0.16), smoothstep(0.30, 0.85, c.a)) : c.rgb;
+    vec3 rgb = (c.a > 0.30) ? mix(c.rgb, sampleSharp(c.rgb, 0.18), smoothstep(0.30, 0.85, c.a)) : c.rgb;
     float luma = dot(rgb, vec3(0.299, 0.587, 0.114));
     rgb = clamp(mix(vec3(luma), rgb, 1.06), 0.0, 1.0);
     gl_FragColor = vec4(rgb * a, a);
@@ -2253,7 +2251,7 @@ void main() {
       return;
     }
 
-    vec3 cleanRgb = (fgMask > 0.35) ? mix(c.rgb, sampleSharp(c.rgb, 0.16), smoothstep(0.35, 0.90, fgMask)) : c.rgb;
+    vec3 cleanRgb = (fgMask > 0.35) ? mix(c.rgb, sampleSharp(c.rgb, 0.18), smoothstep(0.35, 0.90, fgMask)) : c.rgb;
 
     float spill = smoothstep(0.01, 0.14, greenDiff);
     float cMaxRB = max(cleanRgb.r, cleanRgb.b);
@@ -2268,7 +2266,7 @@ void main() {
   }
 
   float maxRaw = max(c.r, max(c.g, c.b));
-  if (maxRaw <= u_blackFloor + 0.010) {
+  if (maxRaw <= u_blackFloor + 0.008) {
     gl_FragColor = vec4(0.0);
     return;
   }
@@ -2280,19 +2278,19 @@ void main() {
   float minC = min(baseRgb.r, min(baseRgb.g, baseRgb.b));
   float sat = maxC - minC;
 
-  float gate = smoothstep(0.018, 0.085, maxC);
+  float gate = smoothstep(0.010, 0.062, maxC);
   if (gate <= 0.004) {
     gl_FragColor = vec4(0.0);
     return;
   }
 
-  float screenAlpha = pow(maxC, 0.92);
+  float screenAlpha = pow(maxC, 0.84);
   float solidAlpha = smoothstep(0.02, 0.52, maxC + sat * 0.28);
   float alpha = mix(screenAlpha, solidAlpha, smoothstep(0.08, 0.40, maxC + sat * 0.35));
 
   vec3 finalRgb = baseRgb;
   if (alpha > 0.18) {
-    vec3 cleanSharp = max(sampleSharp(c.rgb, 0.16) - vec3(u_blackFloor), vec3(0.0)) * invRange;
+    vec3 cleanSharp = max(sampleSharp(c.rgb, 0.18) - vec3(u_blackFloor), vec3(0.0)) * invRange;
     finalRgb = mix(baseRgb, cleanSharp, smoothstep(0.18, 0.72, alpha));
   }
 
@@ -2365,12 +2363,12 @@ uMasterAlphaLoc=gl.getUniformLocation(glProgram,'u_masterAlpha');
 uTexelLoc=gl.getUniformLocation(glProgram,'u_texel');
 uKeyModeLoc=gl.getUniformLocation(glProgram,'u_keyMode');
 uBlackFloorLoc=gl.getUniformLocation(glProgram,'u_blackFloor');
-gl.uniform1f(uTopFadeLoc,0.05);
+gl.uniform1f(uTopFadeLoc,0.04);
 gl.uniform1f(uSideFadeLoc,0.0);
 gl.uniform1f(uMasterAlphaLoc,1.0);
 gl.uniform2f(uTexelLoc,1/720,1/1280);
 gl.uniform1f(uKeyModeLoc,2.0);
-gl.uniform1f(uBlackFloorLoc,0.045);
+gl.uniform1f(uBlackFloorLoc,0.04);
 gl.enable(gl.BLEND);
 gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
 glReady=true;
@@ -2390,22 +2388,14 @@ if(renderFrameId!==null){
 cancelAnimationFrame(renderFrameId);
 renderFrameId=null
 }
-if(renderRvfcId!==null&&typeof giftVideo.cancelVideoFrameCallback==='function'){
-try{giftVideo.cancelVideoFrameCallback(renderRvfcId)}catch(e){}
-renderRvfcId=null
-}
 }
 
-function scheduleNextGiftFrame(v){
-if(!renderActive)return;
-if(typeof v.requestVideoFrameCallback==='function'){
-renderRvfcId=v.requestVideoFrameCallback(()=>renderGiftFrame(true));
-}else{
-renderFrameId=requestAnimationFrame(()=>renderGiftFrame(false));
-}
+function smoothstepJS(edge0,edge1,x){
+const t=Math.max(0,Math.min(1,(x-edge0)/(edge1-edge0)));
+return t*t*(3-2*t)
 }
 
-function renderGiftFrame(fromRvfc=false){
+function renderGiftFrame(){
 if(!renderActive)return;
 
 const v=giftVideo;
@@ -2416,15 +2406,25 @@ return
 }
 
 if(v.readyState>=v.HAVE_CURRENT_DATA){
-const needsUpload=fromRvfc||!textureUploadedOnce||v.currentTime!==lastVideoTime;
+const needsUpload=!textureUploadedOnce||v.currentTime!==lastVideoTime;
+if(needsUpload)lastVideoTime=v.currentTime;
 
-if(needsUpload){
-lastVideoTime=v.currentTime;
+let masterAlpha=1.0;
+if(v.currentTime<0.08){
+masterAlpha*=smoothstepJS(0,0.08,v.currentTime)
+}
+if(v.duration&&Number.isFinite(v.duration)&&v.duration>0.45){
+const fadeOutDur=Math.min(0.32,v.duration*0.26);
+const rem=v.duration-v.currentTime;
+if(rem<fadeOutDur){
+masterAlpha*=smoothstepJS(0,fadeOutDur,rem)
+}
+}
 
 if(glReady&&gl){
 try{
-if(!textureUploadedOnce||(!keyModeRechecked&&v.currentTime>=0.25)){
-if(textureUploadedOnce)keyModeRechecked=true;
+if(needsUpload&&!keyModeRechecked&&activeKeyMode===2&&v.currentTime>=0.25){
+keyModeRechecked=true;
 const det=detectGiftVideoMode(v);
 if(det){
 activeKeyMode=det.mode;
@@ -2434,17 +2434,13 @@ gl.uniform1f(uBlackFloorLoc,activeBlackFloor);
 }
 }
 
-const vw=v.videoWidth||texW,vh=v.videoHeight||texH;
+gl.uniform1f(uMasterAlphaLoc,masterAlpha);
 gl.clear(gl.COLOR_BUFFER_BIT);
-if(!textureUploadedOnce||vw!==texW||vh!==texH){
+if(needsUpload){
 gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,v);
-texW=vw;
-texH=vh;
-textureUploadedOnce=true;
-}else{
-gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,v);
+textureUploadedOnce=true
 }
-gl.drawArrays(gl.TRIANGLES,0,6);
+if(textureUploadedOnce)gl.drawArrays(gl.TRIANGLES,0,6)
 }catch(e){
 if(e&&e.name==='SecurityError'){
 stopGiftRenderer();
@@ -2454,7 +2450,7 @@ return
 }
 console.error('Render error:',e)
 }
-}else if(canvas2D){
+}else if(canvas2D&&needsUpload){
 try{
 canvas2D.clearRect(0,0,giftCanvas.width,giftCanvas.height);
 canvas2D.drawImage(v,0,0,giftCanvas.width,giftCanvas.height);
@@ -2468,14 +2464,13 @@ giftOverlay.classList.remove('fading-out');
 giftOverlay.classList.add('visible')
 }
 }
-}
 
-scheduleNextGiftFrame(v);
+renderFrameId=requestAnimationFrame(renderGiftFrame)
 }
 
 function playGiftVideo(src,onFinished){
 const v=giftVideo,c=giftCanvas,ov=giftOverlay,gen=++giftVideoGeneration;
-let finished=false,safetyTimer=null,loadTimer=null;
+let finished=false,started=false,safetyTimer=null,loadTimer=null,canplayFallbackTimer=null;
 
 stopGiftRenderer();
 setHostVolume();
@@ -2483,10 +2478,17 @@ lastVideoTime=-1;
 firstFrameShown=false;
 textureUploadedOnce=false;
 activeKeyMode=2;
-activeBlackFloor=0.045;
+activeBlackFloor=0.04;
 keyModeRechecked=false;
-texW=0;
-texH=0;
+
+function cleanupListeners(){
+v.onended=null;
+v.onerror=null;
+v.onloadedmetadata=null;
+v.onloadeddata=null;
+v.oncanplay=null;
+v.onplaying=null;
+}
 
 function finish(){
 if(finished)return;
@@ -2494,6 +2496,7 @@ finished=true;
 
 clearTimeout(safetyTimer);
 clearTimeout(loadTimer);
+clearTimeout(canplayFallbackTimer);
 
 if(gen!==giftVideoGeneration)return;
 
@@ -2507,11 +2510,7 @@ if(gen!==giftVideoGeneration)return;
 stopGiftRenderer();
 ov.style.display='none';
 ov.classList.remove('video-fallback','fading-out');
-
-v.onended=null;
-v.onerror=null;
-v.onloadedmetadata=null;
-v.onplaying=null;
+cleanupListeners();
 
 try{
 v.pause();
@@ -2543,6 +2542,7 @@ if(typeof onFinished==='function')onFinished()
 activeFinishHandler=finish;
 ov.style.display='block';
 ov.classList.remove('visible','video-fallback','fading-out');
+cleanupListeners();
 
 try{
 v.pause();
@@ -2562,14 +2562,76 @@ ov.classList.add('video-fallback');
 v.onplaying=()=>{
 if(!finished&&gen===giftVideoGeneration)ov.classList.add('visible')
 }
-}else{
-v.onplaying=null
 }
 
 v.onerror=()=>finish();
 v.onended=()=>finish();
 
-v.onloadedmetadata=async()=>{
+async function startPlayback(){
+if(started||finished||gen!==giftVideoGeneration)return;
+started=true;
+clearTimeout(canplayFallbackTimer);
+v.oncanplay=null;
+v.onloadeddata=null;
+
+try{
+if(glReady&&gl&&v.readyState>=v.HAVE_CURRENT_DATA){
+const det=detectGiftVideoMode(v);
+if(det){
+activeKeyMode=det.mode;
+activeBlackFloor=det.blackFloor;
+gl.uniform1f(uKeyModeLoc,activeKeyMode);
+gl.uniform1f(uBlackFloorLoc,activeBlackFloor);
+}
+gl.uniform1f(uMasterAlphaLoc,1.0);
+gl.clear(gl.COLOR_BUFFER_BIT);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,v);
+gl.drawArrays(gl.TRIANGLES,0,6);
+lastVideoTime=v.currentTime;
+textureUploadedOnce=true;
+}
+}catch(e){
+if(e&&e.name==='SecurityError'){
+stopGiftRenderer();
+ov.classList.add('video-fallback');
+}
+}
+
+try{
+try{
+v.muted=false;
+v.volume=1;
+await v.play()
+}catch(pe){
+if(pe&&(pe.name==='NotAllowedError'||pe.name==='NotSupportedError')){
+v.muted=true;
+v.volume=0;
+await v.play()
+}else{
+throw pe
+}
+}
+
+if(finished||gen!==giftVideoGeneration)return;
+
+if(glReady&&gl&&!ov.classList.contains('video-fallback')){
+renderActive=true;
+renderGiftFrame()
+}else{
+ov.classList.add('visible')
+}
+
+safetyTimer=setTimeout(()=>{
+if(!finished)finish()
+},(v.duration&&Number.isFinite(v.duration))?(v.duration*1000+5000):120000)
+
+}catch(e){
+console.error('Video playback error:',e);
+finish()
+}
+}
+
+v.onloadedmetadata=()=>{
 if(finished||gen!==giftVideoGeneration)return;
 
 const ow=v.videoWidth||720,oh=v.videoHeight||1280;
@@ -2593,12 +2655,12 @@ c.style.objectPosition='center bottom';
 if(glReady&&gl){
 gl.viewport(0,0,rw,rh);
 gl.useProgram(glProgram);
-gl.uniform1f(uTopFadeLoc,useCover?0.06:0.08);
+gl.uniform1f(uTopFadeLoc,useCover?0.04:0.08);
 gl.uniform1f(uSideFadeLoc,useCover?0.0:0.03);
-gl.uniform1f(uMasterAlphaLoc,1.0);
+gl.uniform1f(uMasterAlphaLoc,0.0);
 gl.uniform2f(uTexelLoc,1/ow,1/oh);
 gl.uniform1f(uKeyModeLoc,2.0);
-gl.uniform1f(uBlackFloorLoc,0.045);
+gl.uniform1f(uBlackFloorLoc,0.04);
 
 const pl=gl.getAttribLocation(glProgram,'a_pos');
 gl.bindBuffer(gl.ARRAY_BUFFER,glBuffers.pos);
@@ -2617,39 +2679,22 @@ gl.clearColor(0,0,0,0);
 gl.clear(gl.COLOR_BUFFER_BIT)
 }
 
-try{
-try{
-v.muted=false;
-v.volume=1;
-await v.play()
-}catch(pe){
-if(pe&&(pe.name==='NotAllowedError'||pe.name==='NotSupportedError')){
-v.muted=true;
-v.volume=0;
-await v.play()
-}else{
-throw pe
-}
-}
-
-if(finished||gen!==giftVideoGeneration)return;
-
-if(glReady&&gl){
-renderActive=true;
-renderGiftFrame(false)
-}else{
-ov.classList.add('visible')
-}
-
-safetyTimer=setTimeout(()=>{
-if(!finished)finish()
-},(v.duration&&Number.isFinite(v.duration))?(v.duration*1000+5000):120000)
-
-}catch(e){
-console.error('Video playback error:',e);
-finish()
+if(v.readyState>=v.HAVE_FUTURE_DATA){
+startPlayback()
 }
 };
+
+v.onloadeddata=()=>{
+if(finished||started||gen!==giftVideoGeneration)return;
+if(v.readyState>=v.HAVE_FUTURE_DATA){
+startPlayback()
+}else{
+clearTimeout(canplayFallbackTimer);
+canplayFallbackTimer=setTimeout(startPlayback,350)
+}
+};
+
+v.oncanplay=()=>startPlayback();
 
 loadTimer=setTimeout(()=>{
 if(!finished&&v.readyState<v.HAVE_CURRENT_DATA)finish()
