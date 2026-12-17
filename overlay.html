@@ -492,35 +492,19 @@ body{display:flex;justify-content:center;align-items:center}
 const channel=new BroadcastChannel('tiktok_live_channel');
 const ICON_DELAY=3000,GIFT_DELAY=5000,COMBO_DELAY=900,GIFT_LOAD_TIMEOUT=20000;
 const DEFAULT_BACKEND_URL='https://jirun-backend-production.up.railway.app';
-const OVERLAY_QUERY=new URLSearchParams(location.search);
-const RAW_SERVER_PARAM=OVERLAY_QUERY.get('server')||(DEFAULT_BACKEND_URL&&!DEFAULT_BACKEND_URL.includes('GANTI-DENGAN')?DEFAULT_BACKEND_URL:'');
-const OVERLAY_ACCESS_TOKEN=OVERLAY_QUERY.get('access')||'';
+const SERVER_PARAM=new URLSearchParams(location.search).get('server');
 const IS_REMOTE_STATIC=location.protocol==='file:'||!location.host||location.hostname.endsWith('github.io');
-
-function parseBackendBase(raw,isRemoteStatic){
-const val=String(raw||'').trim();
-if(!val){
-if(isRemoteStatic)return'http://localhost:8081';
-if(location.hostname==='localhost'||location.hostname==='127.0.0.1')return`${location.protocol==='https:'?'https:':'http:'}//${location.host}`;
-return'';
-}
-if(/^https?:\/\//i.test(val))return val.replace(/\/+$/,'');
-const isLocal=/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(val);
-return`${isLocal?'http:':'https:'}//${val.replace(/\/+$/,'')}`;
-}
-
-const MEDIA_HTTP_BASE=parseBackendBase(RAW_SERVER_PARAM,IS_REMOTE_STATIC);
+const DEFAULT_BACKEND_HOST=DEFAULT_BACKEND_URL.replace(/^https?:\/\//i,'').replace(/\/+$/,'');
+const TARGET_HOST=SERVER_PARAM||(IS_REMOTE_STATIC?DEFAULT_BACKEND_HOST:location.host);
+const IS_LOCAL_HOST=/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(TARGET_HOST);
+const MEDIA_HTTP_BASE=(SERVER_PARAM||IS_REMOTE_STATIC)?`${IS_LOCAL_HOST?'http:':'https:'}//${TARGET_HOST}`:'';
 const KOMAL_MODE_KEY='jirun_komal_mode_v1';
 
 function resolveMediaUrl(u){
 if(!u)return'';
 const s=String(u);
-if(!s.startsWith('/')||!MEDIA_HTTP_BASE)return s;
-try{
-const target=new URL(s,MEDIA_HTTP_BASE);
-if(OVERLAY_ACCESS_TOKEN)target.searchParams.set('access',OVERLAY_ACCESS_TOKEN);
-return target.href;
-}catch(e){return s}
+if(s.startsWith('/')&&MEDIA_HTTP_BASE)return MEDIA_HTTP_BASE+s;
+return s
 }
 
 const $=id=>document.getElementById(id),komalGrid=$('komalGrid');
@@ -1890,13 +1874,10 @@ return hit&&hit.rewardId
 function connectWebSocket(){
 if(manuallyClosed)return;
 if(ws&&(ws.readyState===WebSocket.CONNECTING||ws.readyState===WebSocket.OPEN))return;
-if(!MEDIA_HTTP_BASE)return;
 
 try{
-const backend=new URL(MEDIA_HTTP_BASE);
-backend.protocol=backend.protocol==='https:'?'wss:':'ws:';
-if(OVERLAY_ACCESS_TOKEN)backend.searchParams.set('access',OVERLAY_ACCESS_TOKEN);
-ws=new WebSocket(backend.href);
+const proto=IS_LOCAL_HOST?'ws:':(location.protocol==='http:'&&!SERVER_PARAM&&!IS_REMOTE_STATIC?'ws:':'wss:');
+ws=new WebSocket(`${proto}//${TARGET_HOST}`);
 
 ws.onopen=()=>{
 reconnectDelay=1000
