@@ -491,7 +491,7 @@ body{display:flex;justify-content:center;align-items:center}
 
 const channel=new BroadcastChannel('tiktok_live_channel');
 const ICON_DELAY=3000,GIFT_DELAY=5000,COMBO_DELAY=900,GIFT_LOAD_TIMEOUT=20000;
-const DEFAULT_BACKEND_URL='https://GANTI-DENGAN-URL-BACKEND-NODE';
+const DEFAULT_BACKEND_URL='https://jirun-backend-production.up.railway.app';
 const OVERLAY_QUERY=new URLSearchParams(location.search);
 const RAW_SERVER_PARAM=OVERLAY_QUERY.get('server')||(DEFAULT_BACKEND_URL&&!DEFAULT_BACKEND_URL.includes('GANTI-DENGAN')?DEFAULT_BACKEND_URL:'');
 const OVERLAY_ACCESS_TOKEN=OVERLAY_QUERY.get('access')||'';
