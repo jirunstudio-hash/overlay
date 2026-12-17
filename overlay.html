@@ -504,7 +504,8 @@ const KOMAL_MODE_KEY='jirun_komal_mode_v1';
 
 function resolveMediaUrl(u){
 if(!u)return'';
-const s=String(u);
+let s=String(u).trim();
+if(s.startsWith('media/'))s='/'+s;
 if(s.startsWith('/')&&MEDIA_HTTP_BASE)return MEDIA_HTTP_BASE+s;
 return s
 }
@@ -1488,14 +1489,17 @@ async function resolveGiftVideo(data){
 if(data?.iconOnly===true||data?.showGiftVideo===false)return '';
 if(data.videoBlob instanceof Blob)return URL.createObjectURL(data.videoBlob);
 
+const directSrc=resolveMediaUrl(data.src||data.videoUrl||data.video_url||data.mediaUrl||'');
+
 if(data.giftId){
-const mk='video_'+data.giftId;
+const rawId=String(data.giftId).trim();
+const mk=rawId.startsWith('video_')?rawId:'video_'+rawId;
 
 if(serverMediaMap[mk]){
 return resolveMediaUrl(`/media/${encodeURIComponent(mk)}?v=${serverMediaMap[mk].updatedAt||1}`)
 }
 
-const saved=await getSavedVideo(data.giftId);
+const saved=await getSavedVideo(rawId.replace(/^video_/,''));
 
 if(saved){
 const blob=saved instanceof Blob?saved:(saved.blob instanceof Blob?saved.blob:null);
@@ -1503,9 +1507,15 @@ if(blob)return URL.createObjectURL(blob);
 if(typeof saved==='string')return resolveMediaUrl(saved);
 if(saved.src)return resolveMediaUrl(saved.src)
 }
+
+if(directSrc)return directSrc;
+
+if(MEDIA_HTTP_BASE||!IS_REMOTE_STATIC){
+return resolveMediaUrl(`/media/${encodeURIComponent(mk)}`)
+}
 }
 
-return resolveMediaUrl(data.src||null)
+return directSrc
 }
 
 function getGiftComboKey(d){
