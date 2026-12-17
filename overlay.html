@@ -12,70 +12,6 @@ body{display:flex;justify-content:center;align-items:center}
 .phone-screen{width:min(100vw,56.25vh);width:min(100vw,56.25dvh);height:min(100vh,177.7778vw);height:min(100dvh,177.7778vw);min-width:0;min-height:0;aspect-ratio:9/16;position:relative;overflow:hidden;background:#000;padding:max(40px,4.8dvh) 1% 0;flex:none;isolation:isolate;container-type:inline-size}
 
 /* ==========================================
-   WIDGET ROTATOR GIFT ATAS KANAN (JEDA 5 DETIK, PANAH CEPAT)
-========================================== */
-.top-gift-rotator{
-    position:absolute;
-    top:clamp(4px,0.7dvh,10px);
-    right:2%;
-    z-index:25;
-    display:inline-flex;
-    align-items:center;
-    justify-content:center;
-    padding:0;
-    background:transparent;
-    border:none;
-    box-shadow:none;
-    pointer-events:none;
-}
-.top-gift-track{
-    display:inline-flex;
-    align-items:center;
-    gap:clamp(4px,0.6dvh,8px);
-}
-.top-gift-icon{
-    width:clamp(24px,3.1dvh,46px);
-    height:clamp(24px,3.1dvh,46px);
-    object-fit:contain;
-    display:block;
-    flex-shrink:0;
-    transition:opacity .24s ease,transform .24s cubic-bezier(.22,1,.36,1);
-    will-change:opacity,transform;
-}
-.top-gift-icon.is-switching{
-    opacity:0;
-    transform:translateY(4px) scale(.92);
-}
-.top-gift-arrow-wrap{
-    display:inline-flex;
-    align-items:center;
-    justify-content:center;
-    flex-shrink:0;
-    animation:arrowNudge .45s ease-in-out infinite;
-    will-change:transform;
-}
-@keyframes arrowNudge{
-    0%,100%{transform:translateX(0)}
-    50%{transform:translateX(4px)}
-}
-.top-gift-arrow-img{
-    width:clamp(24px,3.1dvh,46px);
-    height:clamp(24px,3.1dvh,46px);
-    object-fit:contain;
-    display:block;
-}
-.top-gift-arrow-img.key-white-to-black{
-    mix-blend-mode:screen;
-    filter:brightness(1.06) contrast(1.18) invert(1) hue-rotate(180deg) brightness(5.6) saturate(1.15);
-}
-.top-gift-arrow-fallback{
-    display:none;
-    width:clamp(24px,3.1dvh,46px);
-    height:clamp(24px,3.1dvh,46px);
-    color:#ffe600;
-}
-
-/* ==========================================
    MODE 1 KOMAL (DEFAULT): KIRI HOST, KANAN 2x4
 ========================================== */
 .display-grid{
@@ -213,7 +149,7 @@ body{display:flex;justify-content:center;align-items:center}
     height:100%;
     min-width:0;
     min-height:0;
-    background:#ced1d7;
+    background:#7e828a;
     border:0;
     border-radius:clamp(10px,2.4cqw,16px);
     position:relative;
@@ -259,9 +195,9 @@ body{display:flex;justify-content:center;align-items:center}
     z-index:2;
 }
 
-/* ICON + & TEKS REQUEST (TEBAL & ABU KONTRAS DI ATAS ABU KEPUTIHAN) */
-.slot-plus-svg{width:clamp(20px,24cqmin,96px);height:clamp(20px,24cqmin,96px);stroke:#727782;stroke-width:3;stroke-linecap:round;z-index:3;margin-bottom:4%}
-.slot-req{color:#727782;font-size:clamp(10px,11.5cqmin,42px);font-weight:700;letter-spacing:.15px;z-index:3}
+/* ICON + & TEKS REQUEST (ABU LEBIH GELAP DI ATAS KOTAK ABU) */
+.slot-plus-svg{width:clamp(20px,24cqmin,96px);height:clamp(20px,24cqmin,96px);stroke:#464950;stroke-width:3;stroke-linecap:round;z-index:3;margin-bottom:4%}
+.slot-req{color:#464950;font-size:clamp(10px,11.5cqmin,42px);font-weight:700;letter-spacing:.15px;z-index:3}
 
 /* Foto profil bulat HD di tengah */
 .slot-circle-img{
@@ -456,7 +392,7 @@ body{display:flex;justify-content:center;align-items:center}
     grid-row:auto;
 }
 .phone-screen.mode-2 .slot-box{
-    background:#ced1d7;
+    background:#7e828a;
     border-radius:clamp(8px,2.1cqw,14px);
 }
 .phone-screen.mode-2 .slot-box.has-photo{
@@ -491,7 +427,7 @@ body{display:flex;justify-content:center;align-items:center}
     grid-row:auto;
 }
 .phone-screen.mode-3 .slot-box{
-    background:#ced1d7;
+    background:#7e828a;
     border-radius:clamp(8px,2.1cqw,14px);
 }
 .phone-screen.mode-3 .slot-box.has-photo{
@@ -517,28 +453,14 @@ body{display:flex;justify-content:center;align-items:center}
 <body>
 <div class="phone-screen" id="displayContainer">
 
-<!-- WIDGET GIFT ATAS KANAN -->
-<div class="top-gift-rotator" id="topGiftRotator" aria-hidden="true">
-  <div class="top-gift-track" id="topGiftTrack">
-    <img id="topGiftFrom" class="top-gift-icon" alt="Gift Asal" referrerpolicy="no-referrer">
-    <span class="top-gift-arrow-wrap">
-      <img id="topGiftArrow" class="top-gift-arrow-img key-white-to-black" alt="Panah" referrerpolicy="no-referrer">
-      <svg id="topGiftArrowFallback" class="top-gift-arrow-fallback" viewBox="0 0 24 24" fill="none">
-        <path d="M5 12h14m0 0l-5-5m5 5l-5 5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-    </span>
-    <img id="topGiftTo" class="top-gift-icon" alt="Gift Tujuan" referrerpolicy="no-referrer">
-  </div>
-</div>
-
 <div class="display-grid">
 
 <div class="host-fullscreen" id="hostBox" onclick="handleHostBoxClick()">
 <div class="host-label" id="hostNameLabel">
   <svg class="host-badge-icon" viewBox="0 0 48 48" shape-rendering="geometricPrecision" aria-hidden="true">
-    <path d="M8.2 15.0 C9.0 11.2, 11.8 8.8, 15.6 8.2" stroke="currentColor" stroke-width="4.6" stroke-linecap="round" fill="none"/>
-    <path d="M39.8 15.0 C39.0 11.2, 36.2 8.8, 32.4 8.2" stroke="currentColor" stroke-width="4.6" stroke-linecap="round" fill="none"/>
-    <path fill="currentColor" fill-rule="evenodd" d="M24 13 C33.5 13 39.5 19.5 39.5 30.5 C39.5 38.5 35.2 42 24 42 C12.8 42 8.5 38.5 8.5 30.5 C8.5 19.5 14.5 13 24 13 Z M24 19.2 A4.0 4.0 0 1 0 24 27.2 A4.0 4.0 0 1 0 24 19.2 Z M24 30.2 C29.8 30.2 33.0 32.5 33.0 35.2 C33.0 37.6 30.2 38.8 24 38.8 C17.8 38.8 15.0 37.6 15.0 35.2 C15.0 32.5 18.2 30.2 24 30.2 Z"/>
+    <path d="M6.33 19.26 A19.5 19.5 0 0 1 14.25 10.61" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" fill="none"/>
+    <path d="M33.75 10.61 A19.5 19.5 0 0 1 41.67 19.26" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" fill="none"/>
+    <path fill="currentColor" fill-rule="evenodd" d="M24 12.7 A14.8 14.8 0 1 0 24 42.3 A14.8 14.8 0 1 0 24 12.7 Z M24 18.8 A4.2 4.2 0 1 0 24 27.2 A4.2 4.2 0 1 0 24 18.8 Z M24 29.8 C29.4 29.8 33.0 32.3 33.0 35.4 C33.0 37.6 30.0 39.0 24 39.0 C18.0 39.0 15.0 37.6 15.0 35.4 C15.0 32.3 18.6 29.8 24 29.8 Z"/>
   </svg>
   <span class="host-label-text" id="hostNameText">Host</span>
 </div>
@@ -925,142 +847,6 @@ applyAdaptiveFallbackBg(n,profileImg);
 };
 probe.src=profileImg;
 }
-
-/* ==========================================
-   ROTATOR ICON GIFT ATAS KANAN (JEDA 5 DETIK, PANAH CEPAT & TIDAK HILANG)
-========================================== */
-const TOP_GIFT_ARROW_URL='https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ2xBtPxtcyJE9WXEMhgEADeFLeAZbZyFSlWVIr3dQ&usqp=CAE&s';
-let resolvedArrowSrc=TOP_GIFT_ARROW_URL;
-let arrowNeedsCssKey=true;
-
-const TOP_GIFT_ROTATION_PAIRS=[
-{
-from:'',
-to:''
-},
-{
-from:'',
-to:''
-},
-{
-from:'',
-to:''
-}
-];
-
-let topGiftIndex=0,topGiftInterval=null,topGiftSwapTimeout=null;
-
-function tryCanvasRemoveWhiteBg(src,cb){
-const img=new Image();
-img.crossOrigin='anonymous';
-img.referrerPolicy='no-referrer';
-img.onload=()=>{
-try{
-const w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
-if(!w||!h){cb(null);return}
-const canvas=document.createElement('canvas');
-canvas.width=w;
-canvas.height=h;
-const ctx=canvas.getContext('2d');
-if(!ctx){cb(null);return}
-ctx.drawImage(img,0,0,w,h);
-const imgData=ctx.getImageData(0,0,w,h);
-const d=imgData.data;
-for(let i=0;i<d.length;i+=4){
-const r=d[i],g=d[i+1],b=d[i+2];
-const minC=Math.min(r,g,b);
-const maxC=Math.max(r,g,b);
-const sat=maxC-minC;
-if(minC>=200&&sat<=55){
-d[i+3]=0;
-}else if(minC>=130&&sat<=85){
-const t=Math.max(0,Math.min(1,(200-minC)/70));
-d[i+3]=Math.round(t*255);
-}else if(maxC<=22){
-d[i+3]=0;
-}
-}
-ctx.putImageData(imgData,0,0);
-cb(canvas.toDataURL('image/png'));
-}catch(e){
-cb(null);
-}
-};
-img.onerror=()=>cb(null);
-img.src=src;
-}
-
-function initTopGiftArrow(){
-const arrowEl=$('topGiftArrow'),arrowFb=$('topGiftArrowFallback');
-if(!arrowEl)return;
-arrowEl.classList.toggle('key-white-to-black',arrowNeedsCssKey);
-arrowEl.onload=()=>{
-arrowEl.style.display='block';
-if(arrowFb)arrowFb.style.display='none';
-};
-arrowEl.onerror=()=>{
-arrowEl.style.display='none';
-if(arrowFb)arrowFb.style.display='block';
-};
-arrowEl.src=resolvedArrowSrc;
-}
-
-function applyTopGiftSlide(idx){
-const pair=TOP_GIFT_ROTATION_PAIRS[idx%TOP_GIFT_ROTATION_PAIRS.length];
-const fromEl=$('topGiftFrom'),toEl=$('topGiftTo');
-if(!pair||!fromEl||!toEl)return;
-fromEl.src=pair.from;
-toEl.src=pair.to;
-}
-
-function initTopGiftRotator(){
-const fromEl=$('topGiftFrom'),toEl=$('topGiftTo');
-if(!fromEl||!toEl||!TOP_GIFT_ROTATION_PAIRS.length)return;
-
-const seen=new Set();
-TOP_GIFT_ROTATION_PAIRS.forEach(p=>{
-[p.from,p.to].forEach(url=>{
-if(url&&!seen.has(url)){
-seen.add(url);
-const img=new Image();
-img.referrerPolicy='no-referrer';
-img.src=url;
-}
-});
-});
-
-initTopGiftArrow();
-applyTopGiftSlide(0);
-
-tryCanvasRemoveWhiteBg(TOP_GIFT_ARROW_URL,pngUrl=>{
-if(pngUrl){
-resolvedArrowSrc=pngUrl;
-arrowNeedsCssKey=false;
-const arrowEl=$('topGiftArrow');
-if(arrowEl){
-arrowEl.classList.remove('key-white-to-black');
-arrowEl.src=resolvedArrowSrc;
-}
-}
-});
-
-clearInterval(topGiftInterval);
-clearTimeout(topGiftSwapTimeout);
-
-topGiftInterval=setInterval(()=>{
-fromEl.classList.add('is-switching');
-toEl.classList.add('is-switching');
-clearTimeout(topGiftSwapTimeout);
-topGiftSwapTimeout=setTimeout(()=>{
-topGiftIndex=(topGiftIndex+1)%TOP_GIFT_ROTATION_PAIRS.length;
-applyTopGiftSlide(topGiftIndex);
-fromEl.classList.remove('is-switching');
-toEl.classList.remove('is-switching');
-},240);
-},5000);
-}
-
-initTopGiftRotator();
 
 /* ==========================================
    SISTEM MODE TAMPILAN KOMAL (MODE 1 / 2 / 3)
@@ -2873,8 +2659,6 @@ v.load()
 
 window.addEventListener('pagehide',()=>{
 giftVideoGeneration++;
-clearInterval(topGiftInterval);
-clearTimeout(topGiftSwapTimeout);
 clearTimeout(giftQueueTimer);
 clearTimeout(reconnectTimer);
 clearTimeout(slotSaveTimer);
