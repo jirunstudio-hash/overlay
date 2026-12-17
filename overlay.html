@@ -1050,7 +1050,7 @@ return `
 <line x1="5" y1="12" x2="19" y2="12"></line>
 </svg>
 
-<span class="slot-req" id="req-${i}">Request</span>
+<span class="slot-req" id="req-${i}">Permintaan</span>
 <img id="img-slot-${i}" class="slot-circle-img" alt="Profil" decoding="async" referrerpolicy="no-referrer">
 
 <div class="slot-name-pill" id="namepill-slot-${i}" style="display:none">
@@ -1818,8 +1818,53 @@ recentPlayGiftByTransport.set(sig,{transport,ts:now});
 return false;
 }
 
+window.__ADMIN_OVERLAY_LOCKED=false;
+function ensureAdminErrorOverlay(){
+let el=document.getElementById('adminErrorOverlay');
+if(el)return el;
+el=document.createElement('div');
+el.id='adminErrorOverlay';
+el.setAttribute('role','alert');
+el.style.cssText='display:none;position:fixed;inset:0;z-index:999999;background:rgba(10,10,15,0.97);backdrop-filter:blur(8px);padding:24px;box-sizing:border-box;align-items:center;justify-content:center;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;';
+el.innerHTML=`<div style="width:100%;max-width:440px;background:#1b1114;border:1.5px solid #ef4444;border-radius:18px;padding:26px 22px;text-align:center;box-shadow:0 20px 60px rgba(239,68,68,0.32);color:#fff;">
+<div style="display:inline-block;padding:5px 12px;border-radius:999px;background:rgba(239,68,68,0.18);border:1px solid #ef4444;color:#fca5a5;font-size:12px;font-weight:800;letter-spacing:0.6px;margin-bottom:14px;">ERROR 403 • OVERLAY DIHENTIKAN</div>
+<div style="font-size:22px;font-weight:800;color:#fff;margin-bottom:10px;line-height:1.25;">Overlay Link Error</div>
+<div id="adminErrorReason" style="font-size:14px;color:#fecaca;line-height:1.6;"></div>
+</div>`;
+if(document.body)document.body.appendChild(el);
+return el;
+}
+
+function applyAdminLockUI(perms,forceReason=''){
+const p=perms&&typeof perms==='object'?perms:(studioConfig.permissions||{});
+const activeOk=p.active!==false;
+const autoOk=p.autoJoinEnabled!==false;
+const manualOk=p.manualJoinEnabled!==false;
+const locked=Boolean(forceReason)||!activeOk||!autoOk||!manualOk;
+window.__ADMIN_OVERLAY_LOCKED=locked;
+const overlay=ensureAdminErrorOverlay();
+const reasonEl=document.getElementById('adminErrorReason');
+if(locked){
+const lines=[];
+if(forceReason)lines.push('• '+String(forceReason));
+else if(!activeOk)lines.push('• <b>Akun Dinonaktifkan</b> oleh Admin.');
+if(!autoOk)lines.push('• <b>Otomatis: OFF</b> — Penonton naik otomatis dimatikan Admin.');
+if(!manualOk)lines.push('• <b>Manual: OFF</b> — Naikkan penonton manual dimatikan Admin.');
+if(reasonEl)reasonEl.innerHTML=lines.join('<br>');
+overlay.style.display='flex';
+try{const v=document.getElementById('giftVideo');if(v&&v.pause)v.pause();}catch(e){}
+}else{
+overlay.style.display='none';
+}
+}
+
 function handleIncomingMessage(data,transport=''){
 if(!data||!isMessageForThisRoom(data))return;
+
+if(data.type==='FORCE_LOGOUT'){
+applyAdminLockUI({active:false,autoJoinEnabled:false,manualJoinEnabled:false},data.reason||'Akses akun dihentikan oleh Admin.');
+return;
+}
 
 if(data.type==='SET_KOMAL_MODE'||data.type==='UPDATE_KOMAL_MODE'){
 urlModeExplicit='';
@@ -1981,6 +2026,8 @@ serverMediaMap=state.media||{};
 if(Array.isArray(state.customGifts))studioConfig.customGifts=state.customGifts;
 if(state.giftNames&&typeof state.giftNames==='object')studioConfig.giftNames=state.giftNames;
 if(state.autoGiftRule&&typeof state.autoGiftRule==='object')studioConfig.autoGiftRule=state.autoGiftRule;
+if(state.permissions&&typeof state.permissions==='object')studioConfig.permissions=state.permissions;
+applyAdminLockUI(studioConfig.permissions);
 
 const hasSlot9=!!(state.slots&&state.slots[9]&&(state.slots[9].username||state.slots[9].nameInput));
 const syncedMode=hasSlot9?'mode2':(state.komalMode??state.giftNames?.__komalMode??state.autoGiftRule?.komalMode);
@@ -2149,6 +2196,7 @@ if(d.type==='STUDIO_CONFIG_UPDATED'){
 if(Array.isArray(d.customGifts))studioConfig.customGifts=d.customGifts;
 if(d.giftNames&&typeof d.giftNames==='object')studioConfig.giftNames=d.giftNames;
 if(d.autoGiftRule&&typeof d.autoGiftRule==='object')studioConfig.autoGiftRule=d.autoGiftRule;
+if(d.permissions&&typeof d.permissions==='object'){studioConfig.permissions=d.permissions;applyAdminLockUI(studioConfig.permissions);}
 const updatedMode=d.komalMode??d.giftNames?.__komalMode??d.autoGiftRule?.komalMode;
 if(updatedMode!==undefined&&!urlModeExplicit)applyKomalMode(updatedMode);
 return
@@ -2160,11 +2208,13 @@ return
 }
 
 if(d.type==='PLAY_GIFT'){
+if(window.__ADMIN_OVERLAY_LOCKED)return;
 handleIncomingMessage(d,'ws');
 return
 }
 
 if(d.type==='gift'){
+if(window.__ADMIN_OVERLAY_LOCKED||(studioConfig.permissions&&studioConfig.permissions.autoJoinEnabled===false))return;
 const senderKey=String(d.username||'').replace(/^@/,'').toLowerCase();
 if(!senderKey)return;
 
