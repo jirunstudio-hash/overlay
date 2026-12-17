@@ -1819,22 +1819,6 @@ return false;
 }
 
 window.__ADMIN_OVERLAY_LOCKED=false;
-function ensureAdminErrorOverlay(){
-let el=document.getElementById('adminErrorOverlay');
-if(el)return el;
-el=document.createElement('div');
-el.id='adminErrorOverlay';
-el.setAttribute('role','alert');
-el.style.cssText='display:none;position:fixed;inset:0;z-index:999999;background:rgba(10,10,15,0.97);backdrop-filter:blur(8px);padding:24px;box-sizing:border-box;align-items:center;justify-content:center;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;';
-el.innerHTML=`<div style="width:100%;max-width:440px;background:#1b1114;border:1.5px solid #ef4444;border-radius:18px;padding:26px 22px;text-align:center;box-shadow:0 20px 60px rgba(239,68,68,0.32);color:#fff;">
-<div style="display:inline-block;padding:5px 12px;border-radius:999px;background:rgba(239,68,68,0.18);border:1px solid #ef4444;color:#fca5a5;font-size:12px;font-weight:800;letter-spacing:0.6px;margin-bottom:14px;">ERROR 403 • OVERLAY DIHENTIKAN</div>
-<div style="font-size:22px;font-weight:800;color:#fff;margin-bottom:10px;line-height:1.25;">Overlay Link Error</div>
-<div id="adminErrorReason" style="font-size:14px;color:#fecaca;line-height:1.6;"></div>
-</div>`;
-if(document.body)document.body.appendChild(el);
-return el;
-}
-
 function applyAdminLockUI(perms,forceReason=''){
 const p=perms&&typeof perms==='object'?perms:(studioConfig.permissions||{});
 const activeOk=p.active!==false;
@@ -1842,19 +1826,10 @@ const autoOk=p.autoJoinEnabled!==false;
 const manualOk=p.manualJoinEnabled!==false;
 const locked=Boolean(forceReason)||!activeOk||!autoOk||!manualOk;
 window.__ADMIN_OVERLAY_LOCKED=locked;
-const overlay=ensureAdminErrorOverlay();
-const reasonEl=document.getElementById('adminErrorReason');
+const oldOv=document.getElementById('adminErrorOverlay');
+if(oldOv)oldOv.remove();
 if(locked){
-const lines=[];
-if(forceReason)lines.push('• '+String(forceReason));
-else if(!activeOk)lines.push('• <b>Akun Dinonaktifkan</b> oleh Admin.');
-if(!autoOk)lines.push('• <b>Otomatis: OFF</b> — Penonton naik otomatis dimatikan Admin.');
-if(!manualOk)lines.push('• <b>Manual: OFF</b> — Naikkan penonton manual dimatikan Admin.');
-if(reasonEl)reasonEl.innerHTML=lines.join('<br>');
-overlay.style.display='flex';
 try{const v=document.getElementById('giftVideo');if(v&&v.pause)v.pause();}catch(e){}
-}else{
-overlay.style.display='none';
 }
 }
 
