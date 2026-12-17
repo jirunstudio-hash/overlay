@@ -531,9 +531,9 @@ const BUILTIN_GIFTS=[
 
 function resolveMediaUrl(u){
 if(!u)return'';
-let s=String(u).trim();
-if(s.startsWith('media/'))s='/'+s;
-if(s.startsWith('/')&&MEDIA_HTTP_BASE)return MEDIA_HTTP_BASE+s;
+const s=String(u).trim();
+if(s.startsWith('media/'))return MEDIA_HTTP_BASE?`${MEDIA_HTTP_BASE}/${s}`:'/'+s;
+if(s.startsWith('/media/')&&MEDIA_HTTP_BASE)return MEDIA_HTTP_BASE+s;
 return s
 }
 
@@ -969,6 +969,7 @@ rules:[{minCoins:1,maxCoins:10,rewardId:'catalog_109'}]
 
 const giftComboGroups=new Map(),giftVideoQueue=[];
 let giftVideoQueueBusy=false,giftQueueTimer=null,giftVideoGeneration=0,activeFinishHandler=null;
+const recentPlayGiftByTransport=new Map();
 
 function buildSlotMarkup(i){
 return `
@@ -1573,50 +1574,53 @@ const s=String(u).trim();
 if(s&&!candidates.includes(s))candidates.push(s);
 };
 
+// 1. Blob langsung (dari BroadcastChannel)
 const rawBlob=data.videoBlob instanceof Blob?data.videoBlob:(data.blob instanceof Blob?data.blob:(data.file instanceof Blob?data.file:null));
 if(rawBlob)addCandidate(URL.createObjectURL(rawBlob));
 
-const directSrc=resolveMediaUrl(data.src||data.videoUrl||data.video_url||data.videoSrc||data.video_src||data.mediaUrl||data.animationUrl||data.video||data.giftVideo||'');
+const rawDirect=String(data.src||data.videoUrl||data.video_url||data.videoSrc||data.video_src||data.mediaUrl||data.animationUrl||data.video||data.giftVideo||'').trim();
+const directSrc=resolveMediaUrl(rawDirect);
+
 let rawId=String(data.giftId||data.gift_id||data.rewardId||data.mediaKey||data.id||'').trim();
 const matchedMeta=findMatchedGiftMeta(data,rawId);
 if(!rawId&&matchedMeta?.id)rawId=String(matchedMeta.id).trim();
 
-if(matchedMeta){
-const metaVideo=resolveMediaUrl(matchedMeta.videoUrl||matchedMeta.video_url||matchedMeta.src||matchedMeta.videoSrc||matchedMeta.video||matchedMeta.mediaUrl||'');
-if(metaVideo&&!metaVideo.startsWith('blob:'))addCandidate(metaVideo);
-}
-
+// 2. IndexedDB lokal (cara yang sama persis dengan file yang berhasil!)
 if(rawId){
 const cleanId=rawId.replace(/^video_/,'');
-const mk='video_'+cleanId;
-
-for(const k of [mk,cleanId,`gift_${cleanId}`]){
-if(serverMediaMap[k]){
-addCandidate(resolveMediaUrl(`/media/${encodeURIComponent(k)}?v=${serverMediaMap[k].updatedAt||1}`));
-}
-}
-
 for(const idKey of [cleanId,rawId,`gift_${cleanId}`]){
 const saved=(await getSavedVideo(idKey))||(await getSavedAsset(idKey));
 const savedSrc=extractSavedMediaSource(saved);
 if(savedSrc)addCandidate(savedSrc);
 }
+}
 
-if(directSrc&&!directSrc.startsWith('blob:'))addCandidate(directSrc);
+// 3. URL dari payload langsung / metadata gift (Vercel / CDN / blob)
+if(matchedMeta){
+const metaVideo=resolveMediaUrl(matchedMeta.videoUrl||matchedMeta.video_url||matchedMeta.src||matchedMeta.videoSrc||matchedMeta.video||matchedMeta.mediaUrl||'');
+if(metaVideo&&!metaVideo.startsWith('blob:'))addCandidate(metaVideo);
+}
+if(directSrc)addCandidate(directSrc);
 
+// 4. Server backend Railway (/media/...)
+if(rawId){
+const cleanId=rawId.replace(/^video_/,'');
+const mk='video_'+cleanId;
+for(const k of [mk,cleanId,`gift_${cleanId}`]){
+if(serverMediaMap[k]){
+addCandidate(resolveMediaUrl(`/media/${encodeURIComponent(k)}?v=${serverMediaMap[k].updatedAt||1}`));
+}
+}
 if(MEDIA_HTTP_BASE||!IS_REMOTE_STATIC){
 addCandidate(resolveMediaUrl(`/media/${encodeURIComponent(mk)}`));
 addCandidate(resolveMediaUrl(`/media/${encodeURIComponent(cleanId)}`));
 }
-
-if(directSrc)addCandidate(directSrc);
-}else{
-addCandidate(directSrc);
 }
 
-if(!candidates.length){
-console.warn('[GiftVideo] Tidak ada sumber video ditemukan untuk payload:',data);
+if(rawDirect&&rawDirect.startsWith('/')&&!rawDirect.startsWith('/media/')&&MEDIA_HTTP_BASE){
+addCandidate(MEDIA_HTTP_BASE+rawDirect);
 }
+
 return candidates
 }
 
@@ -1660,6 +1664,14 @@ clearTimeout(grp.timer);
 grp.videoPromise=grp.videoPromise.then(async()=>{
 const list=await resolveGiftCandidates(data);
 if(!list.length)return;
+
+// Jangan timpa blob lokal yang sudah valid dengan URL non-blob dari echo WebSocket
+if(grp.src&&grp.src.startsWith('blob:')&&!list[0].startsWith('blob:')){
+const merged=[...grp.fallbacks];
+list.forEach(u=>{if(u&&u!==grp.src&&!merged.includes(u))merged.push(u);});
+grp.fallbacks=merged;
+return;
+}
 
 const nextSrc=list[0];
 const nextFallbacks=list.slice(1);
@@ -1733,7 +1745,23 @@ return true
 return false
 }
 
-function handleIncomingMessage(data){
+function isDuplicateCrossTransportPlayGift(data,transport){
+if(!transport)return false;
+const now=Date.now();
+for(const [k,v] of recentPlayGiftByTransport){
+if(now-v.ts>700)recentPlayGiftByTransport.delete(k);
+}
+const sig=`${Number(data.targetSlot||0)}::${String(data.giftId||data.gift_id||data.id||data.giftTitle||data.giftName||'').toLowerCase()}::${Number(data.increment||0)}`;
+const prev=recentPlayGiftByTransport.get(sig);
+if(prev&&prev.transport!==transport&&(now-prev.ts)<550){
+recentPlayGiftByTransport.delete(sig);
+return true;
+}
+recentPlayGiftByTransport.set(sig,{transport,ts:now});
+return false;
+}
+
+function handleIncomingMessage(data,transport=''){
 if(!data)return;
 
 if(data.type==='SET_KOMAL_MODE'||data.type==='UPDATE_KOMAL_MODE'){
@@ -1846,13 +1874,7 @@ updateMicStatus(n,st)
 }
 
 }else if(data.type==='PLAY_GIFT'){
-console.info('[PLAY_GIFT] Diterima:',{
-giftId:data.giftId||data.gift_id||data.id||'',
-giftTitle:data.giftTitle||data.giftName||'',
-iconOnly:data.iconOnly,
-showGiftVideo:data.showGiftVideo,
-hasSrc:Boolean(data.src||data.videoUrl||data.video_url||data.mediaUrl)
-});
+if(isDuplicateCrossTransportPlayGift(data,transport))return;
 
 const t=Number(data.targetSlot);
 const ownerGenSnap=(t>=1&&t<=9)?slotOwnerGen[t]:0;
@@ -1878,7 +1900,7 @@ receiveGiftForCombo(data)
 }
 }
 
-channel.onmessage=e=>handleIncomingMessage(e.data);
+channel.onmessage=e=>handleIncomingMessage(e.data,'bc');
 channel.postMessage({type:'REQUEST_KOMAL_MODE'});
 
 let ws=null,reconnectTimer=null,reconnectDelay=1000,manuallyClosed=false;
@@ -2071,12 +2093,12 @@ return
 }
 
 if(d.type==='STUDIO_EVENT'&&d.event){
-handleIncomingMessage(d.event);
+handleIncomingMessage(d.event,'ws');
 return
 }
 
 if(d.type==='PLAY_GIFT'){
-handleIncomingMessage(d);
+handleIncomingMessage(d,'ws');
 return
 }
 
@@ -2673,8 +2695,6 @@ keyModeConfirmed=false;
 clearTimeout(loadTimer);
 clearTimeout(canplayFallbackTimer);
 
-console.info('[GiftVideo] Memuat video:',resolvedSrc);
-
 if(forceFallback){
 stopGiftRenderer();
 ov.classList.add('video-fallback');
@@ -2705,7 +2725,6 @@ if(v.readyState<v.HAVE_CURRENT_DATA){
 if(fallbackQueue.length){
 loadSource(fallbackQueue.shift(),false);
 }else{
-console.warn('[GiftVideo] Timeout memuat video:',resolvedSrc);
 finish();
 }
 }
@@ -2738,7 +2757,6 @@ if(finished||gen!==giftVideoGeneration)return;
 if(v.crossOrigin&&!triedNoCors&&(resolvedSrc.startsWith('http://')||resolvedSrc.startsWith('https://'))){
 triedNoCors=true;
 started=false;
-console.warn('[GiftVideo] CORS gagal, mencoba ulang tanpa crossOrigin:',resolvedSrc);
 stopGiftRenderer();
 ov.classList.add('video-fallback');
 v.onplaying=()=>{
@@ -2750,12 +2768,9 @@ v.load();
 return
 }
 if(fallbackQueue.length){
-const nextFallback=fallbackQueue.shift();
-console.warn('[GiftVideo] Sumber gagal, mencoba fallback:',nextFallback);
-loadSource(nextFallback,false);
+loadSource(fallbackQueue.shift(),false);
 return
 }
-console.error('[GiftVideo] Gagal memuat video:',resolvedSrc,'| code:',v.error?v.error.code:'unknown',v.error?v.error.message:'');
 finish()
 };
 v.onended=()=>finish();
