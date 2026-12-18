@@ -543,7 +543,7 @@ return sanitizeRoomId(target)===ROOM_ID;
 }
 
 const channel=new BroadcastChannel(`tiktok_live_channel_${ROOM_ID}`);
-const ICON_DELAY=3000,GIFT_DELAY=5000,COMBO_DELAY=900,GIFT_LOAD_TIMEOUT=20000;
+const ICON_DELAY=3000,GIFT_DELAY=3000,COMBO_DELAY=900,GIFT_LOAD_TIMEOUT=20000;
 const DEFAULT_BACKEND_URL='https://jirun-backend-production.up.railway.app';
 const SERVER_PARAM=URL_PARAMS.get('server');
 const IS_FILE_ORIGIN=location.protocol==='file:'||!location.host;
@@ -1757,7 +1757,7 @@ giftComboGroups.delete(key);
 if(grp.src)queueGiftVideo(grp.src,Math.max(1,grp.count),grp.fallbacks)
 }
 
-const end=data.repeatEnd===true||data.repeat_end===true||data.comboEnd===true||data.combo_end===true;
+const end=data.repeatEnd!==false&&data.repeat_end!==false&&data.comboEnd!==false&&data.combo_end!==false;
 grp.timer=setTimeout(finishCombo,end?0:COMBO_DELAY)
 }
 
